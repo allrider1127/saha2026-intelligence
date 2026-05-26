@@ -1,0 +1,104 @@
+import asyncio
+from playwright.async_api import async_playwright
+from playwright_stealth import Stealth
+import os
+
+OUTPUT_FILE = "istanbul_official_firms.txt"
+TOTAL_PAGES = 33 
+
+async def check_istanbul_presence(context, company_url):
+    """Visits the individual company page to check for Istanbul address."""
+    page = await context.new_page()
+    await Stealth().apply_stealth_async(page)
+    
+    try:
+        await page.goto(company_url, wait_until="domcontentloaded", timeout=20000)
+        # Give extra time for the Contact Info div to render after page load
+        await asyncio.sleep(1.5)
+        
+        # Pull all text from the detail page
+        page_content = await page.locator("body").inner_text()
+        
+        if "İstanbul" in page_content or "Istanbul" in page_content:
+            # Grab company name from the main heading
+            name = await page.locator("h1").first.inner_text()
+            return True, name.strip()
+    except Exception:
+        return False, None
+    finally:
+        await page.close()
+    return False, None
+
+async def main():
+    print(f"🚀 Starting Hover-Enabled Official Scraper...", flush=True)
+
+    async with async_playwright() as p:
+        # Using Firefox with a slower "slow_mo" to look more human
+        browser = await p.firefox.launch(headless=True)
+        context = await browser.new_context(user_agent="Mozilla/5.0")
+        
+        for page_num in range(1, TOTAL_PAGES + 1):
+            list_url = f"https://sahaexpo.com/en/exhibitors?country=1&page={page_num}"
+            print(f"\n📦 PAGE {page_num}/33: {list_url}", flush=True)
+            
+            list_page = await context.new_page()
+            await list_page.goto(list_url, wait_until="networkidle")
+
+            # Selector update: Find the cards more reliably
+            cards = await list_page.locator(".exhibitor-card, .company-card").all()
+            print(f"  🔍 Found {len(cards)} companies. Activating hover...", flush=True)
+
+		for i, card in enumerate(cards):
+                	try:
+                    await card.scroll_into_view_if_needed()
+                    
+                    # 1. Capture the current URL to detect if the click worked
+                    current_url = list_page.url
+                    
+                    # 2. Click the card directly (simulating a real human click)
+                    # We use a new context/page to prevent the list page from being replaced
+                    await card.click(modifiers=["Control"]) # Opens in a new tab (Ctrl+Click)
+                    await asyncio.sleep(2) # Give the new tab a moment to spawn
+                    
+                    # 3. Find the newly opened tab
+                    all_pages = context.pages
+                    if len(all_pages) > 1:
+                        # The last page opened should be our company detail page
+                        detail_page = all_pages[-1]
+                        
+                        # Just in case the Ctrl+Click didn't work and it's the same list page
+                        if detail_page.url == current_url:
+                            await detail_page.close()
+                            print(f"    [{i+1}/24] ⏩ Skipped (No new tab opened)", flush=True)
+                            continue
+
+                        await detail_page.wait_for_load_state("domcontentloaded")
+                        company_slug = detail_page.url.split('/')[-1]
+                        print(f"    [{i+1}/24] 🔎 Checking: {company_slug}...", end="", flush=True)
+                        
+                        # 4. Check for Istanbul
+                        content_upper = page_content.upper().replace('i', 'İ').replace('ı', 'I') 
+                        if "İSTANBUL" in content_upper or "ISTANBUL" in content_upper:
+                            name = await detail_page.locator("h1").first.inner_text()
+                            print(" ✅ MATCH", flush=True)
+                            with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
+                                f.write(f"{name.strip()}\n")
+                        else:
+                            print(" ❌", flush=True)
+                        
+                        await detail_page.close()
+                    else:
+                        print(f"    [{i+1}/24] ⏩ Skipped (No link found on click)", flush=True)
+                        
+                except Exception as e:
+                    print(f"    [{i+1}/24] ❌ Error: {str(e)[:30]}", flush=True)
+                    continue
+            await list_page.close()
+            await asyncio.sleep(1)
+
+        await browser.close()
+
+if __name__ == "__main__":
+    # Initialize file with header
+    with open(OUTPUT_FILE, "w") as f: f.write("--- VERIFIED ISTANBUL FIRMS ---\n")
+    asyncio.run(main())

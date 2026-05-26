@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.DS_Store
+
+# State files (we don't want these baked into the image)
+heartbeat_checkpoint.json
+istanbul-cofinal.txt
+istanbul_official_firms.txt
+internship_targets.txt
+KOR_Intelligence_Final.csv
+saha_intelligence.db
+saha_intelligence.db-shm
+saha_intelligence.db-wal
+
+# Excel lock files
+.~lock.saha2026co.xlsx#

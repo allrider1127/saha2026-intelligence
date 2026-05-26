@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.DS_Store
+
+# State files (optional to ignore, but good practice if pushing to repo)
+heartbeat_checkpoint.json
+istanbul-cofinal.txt
+istanbul_official_firms.txt
+internship_targets.txt
+KOR_Intelligence_Final.csv
+saha_intelligence.db
+saha_intelligence.db-shm
+saha_intelligence.db-wal
+
+# Large datasets
+saha2026co.xlsx
+.~lock.saha2026co.xlsx#

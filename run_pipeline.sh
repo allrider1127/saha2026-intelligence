@@ -89,7 +89,7 @@ SCRAPER_PID=$!
 sleep 2
 
 # ── Launch Intel Agent (prefixed logs) ──
-echo -e "${MAGENTA}▶ Starting Intel Agent (Qwen)...${NC}"
+echo -e "${MAGENTA}▶ Starting Intel Agent (Llama 3.2)...${NC}"
 python3 -u saha_intel_agent.py 2>&1 | while IFS= read -r line; do
     echo -e "${MAGENTA}[INTEL]${NC}   $line"
 done &

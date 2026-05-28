@@ -33,7 +33,7 @@ OLLAMA_HOST = os.getenv("OLLAMA_HOST", default_ollama_host)
 MODEL_NAME = os.getenv("OLLAMA_MODEL", "llama3.2")
 THERMAL_SLEEP = float(os.getenv("THERMAL_SLEEP", "0.5"))
 
-client = ollama.Client(host=OLLAMA_HOST)
+client = ollama.Client(host=OLLAMA_HOST, timeout=120.0)
 
 ISTANBUL_DISTRICTS = {
     "adalar","arnavutkoy","arnavutköy","atasehir","ataşehir","avcilar",
@@ -301,8 +301,8 @@ def ask_slm(company_name, context, location_status):
         "You are a strict classifier for a MECHANICAL ENGINEERING internship search in Turkey. "
         "You return ONLY a JSON object. Never invent information not present in the context."
     )
-    # Trim context to fit comfortably inside 4096-token window
-    ctx_trimmed = context[:3500]
+    # Trim context to reduce prompt processing time on CPU
+    ctx_trimmed = context[:1800]
     prompt = f"""Classify this company for a Mechanical Engineering internship.
 
 Company: {company_name}
@@ -340,7 +340,7 @@ JSON only, no extra text:
         resp = client.generate(
             model=MODEL_NAME, system=system_msg, prompt=prompt,
             format="json",
-            options={"temperature": 0.0, "num_ctx": 4096},
+            options={"temperature": 0.0, "num_ctx": 4096, "num_predict": 256},
             keep_alive=0,
         )
         raw = resp.get("response", "").strip()
@@ -539,7 +539,15 @@ async def main():
                 print(f"\n🛑 Stopping after {i-1} firms (kill switch).", flush=True); break
             print(f"[{i}/{len(pending)}] 🔎 {firm_name}", flush=True)
             try:
-                await process_one_firm(firm_id, firm_name, df, browser, conn)
+                # Wrap firm processing in a 180-second timeout to prevent getting stuck
+                await asyncio.wait_for(
+                    process_one_firm(firm_id, firm_name, df, browser, conn),
+                    timeout=180.0
+                )
+            except asyncio.TimeoutError:
+                if _SHUTDOWN_REQUESTED: break
+                print(f"  ⏱️ TIMEOUT on {firm_name}: skipped after 180 seconds", flush=True)
+                save_result(conn, firm_id, {"ai_decision":"FAILED","pitch_hook":"Timeout after 180 seconds"})
             except Exception as e:
                 if _SHUTDOWN_REQUESTED: break
                 print(f"  ❌ CRASH on {firm_name}: {str(e)[:100]}", flush=True)

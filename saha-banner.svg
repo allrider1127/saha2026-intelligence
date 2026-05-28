@@ -54,8 +54,8 @@
 
   <!-- Database gauge visualization -->
   <rect x="65" y="395" width="300" height="8" rx="4" fill="#313244"/>
-  <rect x="65" y="395" width="250" height="8" rx="4" fill="url(#accentGrad)"/>
-  <text x="65" y="420" class="bar-text" fill="#a6adc8">Firms Processed ████████████████░ 83%</text>
+  <rect x="65" y="395" width="40" height="8" rx="4" fill="url(#accentGrad)"/>
+  <text x="65" y="420" class="bar-text" fill="#a6adc8">Firms Processed ███░░░░░░░░░░░░░░ 203 / 1532 (13%)</text>
 
   <!-- Right Side: Fastfetch Info Block -->
   <text x="490" y="85" class="info" xml:space="preserve">
